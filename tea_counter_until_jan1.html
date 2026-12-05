@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мой чай до 1 января</title>
+<style>
+:root{--bg:#f5efe3;--card:#fffaf1;--ink:#3d3024;--muted:#8a7864;--tea:#9a633b;--tea2:#c18a55;--line:#eadcc8;--green:#78845b}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at top,#fff9ed 0,#f5efe3 55%,#eee3d2 100%);font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);padding:28px 16px}
+main{max-width:760px;margin:0 auto}
+header{text-align:center;padding:18px 10px 24px}
+.emoji{font-size:42px}
+h1{font-family:Georgia,serif;font-size:clamp(30px,6vw,46px);margin:8px 0;color:#69472e}
+.sub{color:var(--muted);font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:24px;box-shadow:0 12px 35px #69472e12;margin:14px 0}
+.total-label{color:var(--muted);text-align:center;font-size:14px}
+.total{text-align:center;font-size:clamp(42px,9vw,68px);font-weight:750;letter-spacing:-2px;color:var(--tea);margin:4px 0}
+.total small{font-size:20px;letter-spacing:0;color:var(--muted);font-weight:500}
+.meta{display:flex;justify-content:center;gap:22px;flex-wrap:wrap;color:var(--muted);font-size:14px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px}
+button{border:0;border-radius:14px;padding:15px 12px;font-size:16px;font-weight:700;cursor:pointer;transition:transform .12s,filter .12s}
+button:active{transform:scale(.98)}
+.primary{background:var(--tea);color:white}
+.secondary{background:#efe2ce;color:#69472e}
+.entry{display:flex;gap:10px;margin-top:14px}
+input{min-width:0;flex:1;border:1px solid var(--line);border-radius:12px;padding:13px;font-size:16px;background:#fffdf8;color:var(--ink)}
+.entry button{padding-inline:20px}
+h2{font: bold 22px Georgia,serif;margin:0 0 14px;color:#69472e}
+.progress-head{display:flex;justify-content:space-between;gap:12px;color:var(--muted);font-size:14px;margin-bottom:10px}
+.track{height:13px;border-radius:99px;background:#eee3d3;overflow:hidden}
+.fill{height:100%;width:0;background:linear-gradient(90deg,var(--tea2),var(--green));border-radius:99px;transition:width .3s}
+.note{font-size:13px;color:var(--muted);line-height:1.5;margin:12px 0 0}
+.history{display:flex;flex-direction:column;gap:9px;max-height:250px;overflow:auto}
+.item{display:flex;justify-content:space-between;gap:12px;padding:11px 13px;border-radius:12px;background:#f7efe3;font-size:14px}
+.item span:last-child{font-weight:700;color:var(--tea)}
+.empty{text-align:center;color:var(--muted);padding:18px 0}
+.footer{text-align:center;color:var(--muted);font-size:12px;padding:16px}
+@media(max-width:480px){.card{padding:19px}.actions{grid-template-columns:1fr}.entry button{padding-inline:14px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="emoji">🍵</div>
+  <h1>Мой чай до 1 января</h1>
+  <div class="sub">Маленькие чайные заметки каждый день</div>
+</header>
+
+<section class="card">
+  <div class="total-label">Всего выпито чая</div>
+  <div class="total" id="total">0 <small>мл</small></div>
+  <div class="meta">
+    <span id="litres">0 л</span>
+    <span id="cups">0 кружек</span>
+    <span id="days">До Нового года: —</span>
+  </div>
+  <div class="actions">
+    <button class="primary" id="cup">☕ Выпил кружку · 350 мл</button>
+    <button class="secondary" id="undo">↶ Отменить последнее</button>
+  </div>
+  <div class="entry">
+    <input id="amount" type="number" min="1" max="10000" step="1" placeholder="Сколько мл выпил?" inputmode="numeric">
+    <button class="secondary" id="add">Добавить</button>
+  </div>
+  <p class="note">Размер кружки можно изменить, введя своё количество миллилитров.</p>
+</section>
+
+<section class="card">
+  <h2>Путь до 1 января ✨</h2>
+  <div class="progress-head"><span id="dateRange">5 декабря — 1 января</span><strong id="dayCount">День 1</strong></div>
+  <div class="track"><div class="fill" id="progress"></div></div>
+  <p class="note" id="progressText">Каждая запись добавляет чай в твой общий счётчик.</p>
+</section>
+
+<section class="card">
+  <h2>История чаепитий</h2>
+  <div class="history" id="history"><div class="empty">Пока записей нет. Добавь первую чашку! ☕</div></div>
+</section>
+<div class="footer">Записи сохраняются в этом браузере на этом устройстве.</div>
+</main>
+<script>
+const KEY='tea-counter-until-2027-v1';
+let entries=[];
+try{entries=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(entries))entries=[]}catch(e){entries=[]}
+const $=id=>document.getElementById(id);
+const fmt=n=>new Intl.NumberFormat('ru-RU').format(n);
+function save(){localStorage.setItem(KEY,JSON.stringify(entries));render()}
+function addTea(ml){
+  ml=Math.round(Number(ml));
+  if(!Number.isFinite(ml)||ml<1||ml>10000){alert('Введи количество от 1 до 10 000 мл.');return}
+  entries.push({ml,time:new Date().toISOString()});save();$('amount').value='';
+}
+$('cup').addEventListener('click',()=>addTea(350));
+$('add').addEventListener('click',()=>addTea($('amount').value));
+$('amount').addEventListener('keydown',e=>{if(e.key==='Enter')addTea($('amount').value)});
+$('undo').addEventListener('click',()=>{if(entries.length){entries.pop();save()}});
+function render(){
+  const total=entries.reduce((s,e)=>s+(Number(e.ml)||0),0);
+  const litres=Math.floor(total/1000), rem=total%1000;
+  $('total').innerHTML=fmt(total)+' <small>мл</small>';
+  $('litres').textContent=litres+' л '+rem+' мл';
+  $('cups').textContent=entries.length+' '+(entries.length===1?'кружка':entries.length>=2&&entries.length<=4?'кружки':'кружек');
+  const now=new Date(), start=new Date(2026,11,5), end=new Date(2027,0,1);
+  const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  const remaining=Math.max(0,Math.ceil((end-today)/86400000));
+  $('days').textContent=remaining===0?'С Новым годом!':'Осталось дней: '+remaining;
+  const elapsed=Math.max(1,Math.min(27,Math.floor((today-start)/86400000)+1));
+  $('dayCount').textContent='День '+elapsed+' из 27';
+  $('progress').style.width=(Math.min(100,elapsed/27*100))+'%';
+  $('progressText').textContent=remaining===0?'Период завершён — посмотри, сколько чая получилось!':'До 1 января осталось '+remaining+' дней.';
+  const hist=$('history');hist.innerHTML='';
+  if(!entries.length){hist.innerHTML='<div class="empty">Пока записей нет. Добавь первую чашку! ☕</div>';return}
+  [...entries].reverse().forEach(e=>{
+    const d=new Date(e.time);
+    const row=document.createElement('div');row.className='item';
+    const left=document.createElement('span');
+    left.textContent=d.toLocaleDateString('ru-RU',{day:'numeric',month:'short'})+' · '+d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+    const right=document.createElement('span');right.textContent='+'+fmt(e.ml)+' мл';
+    row.append(left,right);hist.append(row);
+  });
+}
+render();
+</script>
+</body>
+</html>
